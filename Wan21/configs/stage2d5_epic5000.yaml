@@ -38,10 +38,10 @@ num_workers: 4
 seed: 0
 condition_dropout: 0.0
 negative_prompt: 'Overexposure, static image, blurry details, subtitles, low quality, compression artifacts, deformed geometry, duplicate objects, abrupt scene cuts, flickering.'
-lr: 5.0e-07
-lr_warmup_steps: 100
+lr: 2.0e-06
+lr_warmup_steps: 0
 lr_decay_steps: 5000
-lr_min_ratio: 0.2
+lr_min_ratio: 1.0
 beta1: 0.0
 beta2: 0.999
 weight_decay: 0.01

@@ -4,9 +4,10 @@
 Stage 2.5 从现有 Stage 2 checkpoint 继续微调，使事件文本可以在指定块进入模型，
 同时保留场景文本与 PRoPE 相机输入。**它不是 Stage 3 长程记忆训练，也不是已验证的开放世界动作执行器。**
 
-2026-11-07 已完成90段视频的生产分辨率编码，并从 Stage2/4000 EMA 启动真实8卡微调：
-batch32、目标5000步、每200步保存。完整step2已校验，并实际恢复到step3及之后的更新。
-这是训练链路的验收，不是文本动作质量的结论。原94个受保护的 Stage2 源文件保持不变；
+2026-11-07 已完成90段视频的生产分辨率编码；此前warmup配方完成过真实8卡微调及完整保存/恢复。
+当前按用户明确要求直接将仓库Stage2d5配置改为**恒定 `2e-6`、无warmup、无衰减**，
+并清理旧配方checkpoint，从Stage2/4000 EMA重新初始化。batch32、目标5000步、每200步保存不变。
+旧配方的运行验收不是新学习率的质量结论。原94个受保护的 Stage2 源文件保持不变；
 CPU 冒烟代码、合成数据和调度脚本仍在仓库外，正式训练只使用真实编码数据。
 
 ## 1. 实现边界与文件结构
@@ -23,7 +24,7 @@ CPU 冒烟代码、合成数据和调度脚本仍在仓库外，正式训练只�
 | `Wan21/stages/stage2d5/expansion.py` | 同语料多视频扩充、官方校验与不可变下载清单 |
 | `Wan21/stages/stage2d5/parallel.py` | 独立 VAE 分片、GPU 所有权检查与完整合同合并 |
 | `Wan21/stages/stage2d5/trainer.py` | 沿用原优化/EMA/随机数/数据游标恢复机制 |
-| `Wan21/configs/stage2d5.yaml` | 100 步保守试验配置 |
+| `Wan21/configs/stage2d5.yaml` | 100步pilot配置；当前同样为恒定2e-6 |
 | `Wan21/configs/stage2d5_epic5000.yaml` | 扩充语料的 batch32 / 5000步 / 每200步保存配方 |
 | `Wan21/configs/stage2d5_epic_pilot.json` | 下载 URL、大小、SHA256、原动作划分与许可 |
 | `Wan21/scripts/training/run_stage2d5.sh` | 单机 launcher；检测选中 GPU 被占用时拒绝启动 |
@@ -172,7 +173,7 @@ $$
 | 时长、相机、噪声 | 20 latent；原归一化；索引 `[20,980)` | 保留已跑通的短因果条件分布 |
 | 监督 | 五块 FM + 覆盖率加权 0.5 | 不增加第二次生成器 forward |
 | batch | 1/rank × 8 rank × 4 累积 = 32 | 延续 Stage 1/2 的全局 batch |
-| 学习率 | 常数 `1e-6` | Stage 2 `2e-6` 的一半，用于小语料继续适配 |
+| 学习率 | 常数 `2e-6`，无warmup/衰减 | 按用户要求与Stage2对齐；不主张已证明继续训练无害 |
 | AdamW / clip | `(0,0.999)`、WD `0.01`、clip `10` | 保持 Stage 2/minWM 风格 |
 | 默认步数 | 100 | 限制小型 pilot 的原动作重复曝光；不是收敛结论 |
 | 文本丢弃 | 0 | 不随机抹掉本来稀少的事件指令 |
@@ -182,14 +183,21 @@ $$
 
 `text` 模式只训练 text embedding 与各块 cross-attention，冻结其他 generator 参数，
 包括相机分支。它仍需把梯度传过冻结层，不保证显存/耗时按参数比例下降。
-切换模式、权重、数据或损失参数必须开新实验；不能在恢复时静默修改合同。
+切换模式、权重、数据或损失参数不能在恢复时静默修改合同。可以使用新输出目录；
+本次按用户要求清理旧Stage2d5 checkpoint后重新初始化，未修改旧marker来伪装兼容续训。
 
 ### 4.1 5000 步生产配置
 
 `Wan21/configs/stage2d5_epic5000.yaml` 用于经过扩充和实际编码验证的语料，不是把小 pilot
 的步数直接乘 50。保持 batch32、AdamW betas/WD、clip10、五块 FM 和相机约定；
-峰值 LR 改为 `5e-7`，100 步预热，随后 cosine 衰减到 `1e-7`，EMA 从第1步开始、decay `0.999`。
-这组参数用于降低长时间继续微调的漂移风险，**不是声称已通过质量搜索证明最优**。
+LR为**恒定 `2e-6`**，设置 `lr_warmup_steps: 0`、`lr_min_ratio: 1.0`，
+EMA从第1步开始、decay `0.999`。`lr_decay_steps: 5000`仍是调度函数的合法跨度，
+但下限比例为1使衰减幅度为0，实际每一步都是2e-6。没有将衰减跨度设成会导致除零的0。
+
+原生产配方为100步warmup升到5e-7，再cosine降到1e-7；现已按用户决定直接替换，不另留并行配置。
+与Stage2使用相同学习率是明确的实验选择，不是“继续训练一定无害”的结论：
+75%回放有助于保持旧分布，但新增动作数据、块文本和加权损失仍会改变梯度。
+训练后仍须评估动作执行、相机控制和旧场景回归。
 
 新事件期望比例为25%，5000步约抽取40000条事件样本，因此在默认每个主动作期望不超过8次的限制下，
 至少需要5000个有效主动作。生产启动仍以**最终编码成功**的主动作数做预检；元数据候选数不能替代。
@@ -396,7 +404,7 @@ AdamW、EMA、随机数和 sampler 游标，而非再次从 Stage 2 的 EMA 初�
 任何损坏或合同不匹配都应先解决，不编辑 marker、不伪造成功、不退回 fresh。
 
 <a id="production-run"></a>
-### 7.1 已启动的5000步生产实验
+### 7.1 当前5000步生产入口
 
 以下是2026-11-07这台服务器的部署记录，不保证此后进程永久存活；重启前必须只读检查。
 
@@ -406,44 +414,79 @@ AdamW、EMA、随机数和 sampler 游标，而非再次从 Stage 2 的 EMA 初�
 | 配置 | `Wan21/configs/stage2d5_epic5000.yaml` |
 | 数据 | `data/processed/stage2d5/epic90_20261107_encoded/stage2d5_manifest.json` |
 | 输出 | `checkpoints/stage2d5/epic90_from4000_20261107_b32/` |
-| tmux | `maiwm-stage2d5-night:train.0` |
-| 正式续训日志 | `logs/stage2d5/epic90_from4000_20261107_b32_resume_20261107_012904_1969760/` |
-| 实际恢复起点 | 完整Stage2d5 step2，下一次optimizer更新为step3 |
+| tmux | `maiwm-stage2d5-night:gpu-watch.0` |
+| 学习率 | 从第1步开始恒定2e-6，无warmup、无衰减 |
+| 当前初始化 | 清理旧warmup checkpoint后，从Stage2/4000 EMA重新开始；不是从旧Stage2d5/2继续 |
+| 新日志前缀 | `logs/stage2d5/epic90_from4000_20261107_b32_constant2e6_` |
 | 目标 | 总计5000步，不是恢复后再加5000步；全局batch32，每200步完整保存 |
 
-启动验收先使用 `max_steps=2`，但学习率预热/衰减日程始终保持生产配置的100/5000步。
-完整checkpoint2含9个payload、29,801,572,813字节；逐个SHA256和8个rank的AdamW计数、
-EMA、RNG及数据游标均已核对。随后在不修改训练源码、数据、优化配置或marker的前提下恢复到5000步。
-北京时间09:36观察到连续step3/4/5更新正常；随后仍在继续训练。
+用户要求不保留旧实验，因此仅删除了旧Stage2d5/2目录的10个文件（29,801,590,893字节）
+及空的实验目录，Stage2/1000/2000/3000/4000、原回放库和编码数据不动。
+没有重写旧checkpoint合同，也没有保留单独的 `stage2d5_epic5000_lr2e6.yaml`。
+新的训练仍会在step2、每200步及最终5000步保存完整状态。
 
-部署辅助目录在仓库同级 `OvernightStage2d5/20261107`，它不进入训练源码合同：
+部署辅助目录在仓库同级 `WatchingDog/stage2d5_epic90_lr2e6_20261107`：
 
 ```bash
 cd /mnt/3fs/hy/home-hongyuanzhu/mingyu/MAI-WM
-WORK=../OvernightStage2d5/20261107
-tmux display-message -p -t maiwm-stage2d5-night:train.0 \
+WORK=../WatchingDog/stage2d5_epic90_lr2e6_20261107
+tmux display-message -p -t maiwm-stage2d5-night:gpu-watch.0 \
   'pane=#{pane_id} dead=#{pane_dead} pid=#{pane_pid}'
-tail -n 10 "$WORK/logs/training_resume_runner.log"
-# 持续查看日志，而不是在训练窗格中重复输入启动命令
-tail -f "$WORK/logs/training_resume_runner.log"
+tail -f "$WORK/watchdog.log"
+# 训练实际启动后，该文件出现并持续接收原生训练输出
+tail -f "$WORK/training_console.log"
 ```
 
-训练窗格的输出重定向到上述文件，窗格本身没有滚动文字不代表程序没运行。
-最新runner身份和精确日志目录记录在 `artifacts/training_launch_resume.json`；
-`artifacts/training_handoff_state.json` 只是启动验收记录，不能代替当前进程和最新metrics。
+实际启动后，同目录 `training_launch.json` 记录runner身份、fresh/resume方式和精确日志目录；
+训练未启动时该文件尚不存在。`watchdog_state.json`区分等待资源与已启动runner，
+不能仅凭旧 `OvernightStage2d5` 的启动记录判断当前运行状态。
 
-只有该训练窗格已经结束（`dead=1`）、GPU重新分配给本任务且确认可用时，才手动恢复：
-
-```bash
-tmux respawn-pane -t maiwm-stage2d5-night:train.0
-```
-
-不加 `-k`，不重跑bootstrap。该窗格复用的
-`OvernightStage2d5/20261107/scripts/run_stage2d5_epic90.sh resume`
-会新建本次日志，并严格恢复当前实验最近的完整checkpoint；没有完整checkpoint时拒绝启动，
-不会回退到Stage2重新初始化。它是一次性恢复入口，不是持续等待或自动重试的看门狗。
+第一次只允许在已清理的输出路径初始化，并写入独占fresh尝试记录。
+之后只恢复同一新配方最新完整checkpoint；已有不完整实验却没有完整checkpoint时明确报错，
+不会悄悄再次从Stage2重来。需要人工检查失败原因，不能删除尝试记录来绕过错误。
+新wrapper为 `run_stage2d5_lr2e6.sh`，旧 `train.0` 窗格不再作为推荐入口。
 旧 `maiwm-stage2-stage1cam:gpu-watch` 固定的Stage2/3800已经按要求删除，**不要再启动旧watcher**。
 Stage2d5每200步的checkpoint属于新实验，不应用“只保留1000整数倍”的旧Stage2清理规则。
+
+### 7.2 Stage2d5资源等待看门狗
+
+旧warmup训练在112步后被外部信号终止，后续重启未产生新的完整checkpoint；
+它的第2步checkpoint现已按用户要求清理。当前看门狗使用仓库已修改的恒定2e-6配方：
+
+| 项目 | 设置 |
+|---|---|
+| tmux | `maiwm-stage2d5-night:gpu-watch.0` |
+| 脚本 | 仓库同级 `WatchingDog/stage2d5_epic90_lr2e6_20261107/watch_stage2d5_lr2e6.py` |
+| 初始等待 | 沿用此前已结束的一小时等待期限；此次切换不重新增加一小时 |
+| 后续检查 | 每60秒；8卡均无compute process、每卡显存低于1024MiB、利用率不超过5%、实验锁空闲 |
+| 启动确认 | 3秒后再次检查，并由原生launcher再次检查；没有额外5分钟稳定空闲门槛 |
+| 初始化/恢复 | 第一次从Stage2/4000 EMA初始化；之后只恢复恒定2e-6配方的完整checkpoint |
+| 退出行为 | 只启动一次；训练退出后看门狗结束，不自动无限重试、不抢占或停止其他任务 |
+
+batch32、总计5000步、每200步保存、75%回放/25%事件不变。
+看门狗绑定当前配置、代码与数据指纹；不动态改参数，不忽略恢复不匹配。
+
+只读查看等待状态：
+
+```bash
+tmux display-message -p -t maiwm-stage2d5-night:gpu-watch.0 \
+  'pane=#{pane_id} dead=#{pane_dead} pid=#{pane_pid}'
+tail -f ../WatchingDog/stage2d5_epic90_lr2e6_20261107/watchdog.log
+```
+
+同目录 `watchdog_state.json` 每分钟更新等待原因、GPU指标、PID/starttime与下一步计划。
+`watchdog_contract.json` 保存继承的最早检查期限；期限已到不等于GPU一定可用。
+真正启动后，输出写入新目录的 `training_console.log`，精确运行目录由 `training_launch.json` 给出。
+
+确认看门狗窗格已结束后，重新进入每60秒检查资源的流程：
+
+```bash
+tmux respawn-pane -t maiwm-stage2d5-night:gpu-watch.0
+```
+
+不加 `-k`；看门狗存活时不要同时重启旧 `train.0` 窗格，也不要运行旧warmup看门狗脚本。
+已经尝试过训练后，缺失/损坏的完整checkpoint、源码/配置/数据合同变化会阻止启动，不会回退到fresh。
+该工具不是资源预约，也不能阻止管理员或外部资源管理程序终止任务。
 
 ## 8. 分块指令推理与对照
 
@@ -500,7 +543,7 @@ CUDA_VISIBLE_DEVICES=0 python Wan21/stage2d5_infer.py \
   使用 32×32 空间分辨率，得到 `(20,16,4,4)`，完成态恢复不重编码。
 - 当前计划 1312 种独立块文本，真实本地 UMT5 tokenizer 最大 54 tokens，没有截断。
 
-2026-11-07 在明确获准的资源上进一步完成：
+2026-11-07在明确获准的资源上完成过以下检查；其中训练数值与保存/恢复记录属于随后已清理的旧warmup配方：
 
 - 36项部署CPU回归；生产25%/75%混合、预热与EMA配置的实际2-rank CPU FSDP恢复等价检查。
 - 两个真实77×480×832窗口的GPU VAE编码及完成态恢复，恢复前后manifest SHA256一致。
@@ -511,6 +554,11 @@ CUDA_VISIBLE_DEVICES=0 python Wan21/stage2d5_infer.py \
   首个恢复step约63.84秒，随后两个step约34.06/34.03秒。这是短时观察，不是长期吞吐保证。
 - 调度器对正常退出后tmux窗格消失的误判已在仓库外修复，6项CPU回归通过；
   未重写checkpoint合同、未改动训练代码、未重复初始化模型。
+
+当前恒定2e-6修改已通过18项CPU配置/调度/看门狗检查：
+实际调度函数的全部5000次更新均为2e-6，与Stage2实际配置一致；
+默认pilot同样无warmup/衰减；5000步真实数据预算预检通过，事件抽取期望比例仍为25%。
+这些检查不替代新配方的CUDA训练及质量评估。看门狗会等待明确空闲的8卡，不抢占其他任务。
 
 原Stage2按要求在完整4000保存后停止，当前实验保留1000/2000/3000/4000；
 其八个匹配条件视频位于 `outputs/stage2_4000_four_actions_20261107/`。

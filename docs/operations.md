@@ -518,20 +518,24 @@ GPU/FSDP 集成检查默认 opt-in，开关见 [test_stage3_cuda.py](../Wan21/te
 |---|---|
 | 仓库根目录 | `/mnt/3fs/hy/home-hongyuanzhu/mingyu/MAI-WM` |
 | 已有Python环境 | `/mnt/3fs/hy/test_model/.trellis2-runtime/envs/mai` |
-| 当前tmux | `maiwm-stage2d5-night:train.0` |
+| 当前资源等待tmux | `maiwm-stage2d5-night:gpu-watch.0` |
+| 旧手动训练窗格 | `maiwm-stage2d5-night:train.0`；已不作为推荐入口，不与看门狗同时启动 |
 | 当前实验名 | `epic90_from4000_20261107_b32` |
-| 日志 | `logs/stage2d5/epic90_from4000_20261107_b32_resume_20261107_012904_1969760/` |
+| 日志前缀 | `logs/stage2d5/epic90_from4000_20261107_b32_constant2e6_` |
 | checkpoint | `checkpoints/stage2d5/epic90_from4000_20261107_b32/` |
-| 生产配置 | `Wan21/configs/stage2d5_epic5000.yaml`：batch32、总计5000步、每200步保存 |
-| 部署runner | 项目同级 `OvernightStage2d5/20261107/scripts/run_stage2d5_epic90.sh resume` |
-| 最新启动记录 | 项目同级 `OvernightStage2d5/20261107/artifacts/training_launch_resume.json` |
+| 生产配置 | `Wan21/configs/stage2d5_epic5000.yaml`：恒定2e-6、无warmup/衰减，batch32、5000步、每200步保存 |
+| 部署runner | 项目同级 `WatchingDog/stage2d5_epic90_lr2e6_20261107/run_stage2d5_lr2e6.sh` |
+| 最新启动记录 | 项目同级 `WatchingDog/stage2d5_epic90_lr2e6_20261107/training_launch.json`，真正开训后生成 |
 | 已完成Stage2 | `checkpoints/stage2/short_causal_minwm_stage1cam_20261101_b32/`，保留1000/2000/3000/4000 |
 | Stage2/4000八视频 | `outputs/stage2_4000_four_actions_20261107/` |
 | 共享相机改动与启动记录 | `logs/stage2/stage1_camera_alignment_20261101/` |
 
 当前Stage2d5从Stage2/4000 EMA初始化，复用原相机约定与13,356条回放记录，
-新增11,791条训练事件片段、6,696个独立主动作。真实8卡完整step2保存和恢复至step3/4/5已完成；
-这不是5000步训练已经结束，也不是动作生成质量已经验证。数据和方法详见[Stage2d5指南](stage2d5.md)。
+新增11,791条训练事件片段、6,696个独立主动作，期望事件/回放比例为25%/75%。
+用户已要求将当前配置直接改为恒定2e-6、无warmup，并清理旧配方的Stage2d5/2。
+因此当前从Stage2/4000 EMA重新初始化，不恢复旧warmup状态，也不保留额外学习率配置分支。
+此前真实8卡保存/恢复通过的是旧配方；新学习率的训练和生成质量不能据此认定已验证。
+数据和方法详见[Stage2d5指南](stage2d5.md)。
 此前Stage2及更早CCM/PAM-TF结果单独保留，不与当前完整状态混用。
 
 在这台服务器的新终端中，可明确选择已有环境路径，而不依赖同名 Conda 环境的搜索结果；这只设置当前 shell，不安装或升级依赖：
@@ -542,21 +546,31 @@ export PATH="/mnt/3fs/hy/test_model/.trellis2-runtime/envs/mai/bin:$PATH"
 export PYTHONPATH="$PWD/Wan21:$PWD/shared${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
-部署runner检查八卡空闲并复用信号审计；它是**一次性恢复入口，不是持续等待/自动重试看门狗**。
+部署runner检查八卡空闲并复用信号审计；它是**一次性初始化/恢复入口，不是自动重试循环**。
+现有外层Stage2d5看门狗位于项目同级
+`WatchingDog/stage2d5_epic90_lr2e6_20261107/watch_stage2d5_lr2e6.py`：
+继承此前已结束的一小时等待期限，每60秒检查8卡和实验锁，满足条件后调用runner一次。
+第一次只允许对清理后的实验路径做Stage2/4000 EMA初始化；此后仅恢复新配方完整checkpoint。
+失败但未保存完整状态时明确报错，不擅自回退到fresh，不抢占其他进程、不自动无限重试。
 旧 `maiwm-stage2-stage1cam:gpu-watch` 固定的Stage2/3800已删除，不能再启动。
 项目标准launcher本身也不提供资源预约或自动抢占。Stage2d5的每200步保存文件不属于旧Stage2清理范围。
 
 只读查看当前会话：
 
 ```bash
-tmux display-message -p -t maiwm-stage2d5-night:train.0 \
+tmux display-message -p -t maiwm-stage2d5-night:gpu-watch.0 \
   'pane=#{pane_id} dead=#{pane_dead} pid=#{pane_pid}'
-tail -n 10 ../OvernightStage2d5/20261107/logs/training_resume_runner.log
+tail -n 10 ../WatchingDog/stage2d5_epic90_lr2e6_20261107/watchdog.log
+# 训练真正启动后才存在
+tail -n 10 ../WatchingDog/stage2d5_epic90_lr2e6_20261107/training_console.log
 ```
 
-该窗格输出重定向到日志，窗格无滚动文字不代表停止。仅当 `dead=1` 且GPU已重新分配给本任务时，
-可执行 `tmux respawn-pane -t maiwm-stage2d5-night:train.0`，不加 `-k`；
-它严格选择该实验最近的完整checkpoint，不会回退到fresh。恢复细节见[生产运行记录](stage2d5.md#production-run)。
+看门狗窗格显示资源状态；训练启动后的输出写入上述训练日志。
+看门狗同目录的 `watchdog_state.json` 记录等待原因、GPU指标及下一步初始化/恢复计划，
+不能仅凭旧的启动成功记录判断当前训练还在运行。
+仅当看门狗窗格 `dead=1` 且希望重新进入等待流程时，执行
+`tmux respawn-pane -t maiwm-stage2d5-night:gpu-watch.0`，不加 `-k`；
+当前继承期限已到，重启不会再自动增加一小时。恢复细节见[生产运行记录](stage2d5.md#production-run)。
 
 <a id="legacy"></a>
 ## 9. 历史方法索引
