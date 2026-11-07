@@ -1,0 +1,10 @@
+{
+  "scene": "An egocentric view of an indoor kitchen.",
+  "character": "The camera wearer.",
+  "events": [
+    {
+      "block": 2,
+      "text": "Open the cupboard."
+    }
+  ]
+}

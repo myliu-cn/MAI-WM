@@ -1,0 +1,57 @@
+pipeline_stage: stage2d5
+stage2d5_version: 2
+trainer: stage2d5
+stage2d5_max_event_exposures: 8.0
+stage2d5_max_primary_exposures: 8.0
+stage2d5_replay_per_event: 3
+stage2d5_event_loss_boost: 0.5
+stage2d5_trainable: all
+stage2d5_init_ema: true
+data_path: data/processed/stage2/combined/data
+data_prevalidated: true
+model_kwargs:
+  timestep_shift: 5.0
+  use_camera: true
+  packed_memory: false
+causal: true
+use_camera: true
+teacher_forcing: true
+clip_frames: 20
+num_frame_per_block: 4
+pred_latent_size: 4
+num_train_timestep: 1000
+timestep_shift: 5.0
+image_or_video_shape: [1, 20, 16, 60, 104]
+origin_probability: 1.0
+source_sampling: natural
+horizon_frames: [20]
+horizon_steps: [0]
+auxiliary_fraction: 0.0
+video_fps: 16.0
+mixed_precision: true
+gradient_checkpointing: true
+sharding_strategy: hybrid_full
+batch_size: 1
+grad_accum_steps: 4
+total_batch_size: 32
+num_workers: 4
+seed: 0
+condition_dropout: 0.0
+negative_prompt: 'Overexposure, static image, blurry details, subtitles, low quality, compression artifacts, deformed geometry, duplicate objects, abrupt scene cuts, flickering.'
+lr: 5.0e-07
+lr_warmup_steps: 100
+lr_decay_steps: 5000
+lr_min_ratio: 0.2
+beta1: 0.0
+beta2: 0.999
+weight_decay: 0.01
+max_grad_norm: 10.0
+ema_weight: 0.999
+ema_start_step: 1
+log_iters: 200
+max_steps: 5000
+gc_interval: 100
+sampling_solver: unipc
+sampling_steps: 50
+guidance_scale: 3.0
+prefer_ema: true

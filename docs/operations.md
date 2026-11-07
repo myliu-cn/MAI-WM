@@ -1,8 +1,8 @@
 # 配置与运行指南
 
-[项目入口](../README.md) · [方法设计与公式](method.md)
+[项目入口](../README.md) · [方法设计与公式](method.md) · [Stage2d5生产运行](stage2d5.md#production-run)
 
-本文命令针对 **Linux/Bash、单机 NVIDIA GPU**，默认在仓库根目录执行。Windows 客户端应先 SSH 到 Linux 执行主机，不要在 PowerShell 直接运行这些 Bash 命令。配置依据为 2026-11-02 当前源码。
+本文命令针对 **Linux/Bash、单机 NVIDIA GPU**，默认在仓库根目录执行。Windows 客户端应先 SSH 到 Linux 执行主机，不要在 PowerShell 直接运行这些 Bash 命令。原Stage1/2/3配置依据为2026-11-02源码，部署索引与Stage2d5运行记录更新至2026-11-07。
 
 **已有训练运行时，只做只读查看。不要重复启动任务、升级运行环境、修改正在使用的配置/源码，或重建、合并、替换训练正在读取的 LMDB。** 以下安装、预处理和启动示例用于新环境或明确安排的新任务，不是要求对当前运行全部重做。
 
@@ -12,9 +12,11 @@
 |---|---|---|
 | Stage 1 训练 | `Wan21/wan_train.py` | 固定短片 LMDB、完整 Wan 基础资产 |
 | 当前 Stage 2 训练 | `Wan21/stage2_train.py` / `run_stage2_short_causal.sh` | 长轨迹 LMDB、相机条件 Stage 1 权重 |
+| Stage 2.5 训练 | `Wan21/stage2d5_train.py` / `run_stage2d5.sh` | 完整EPIC事件manifest、原回放LMDB、Stage2 EMA；见独立指南 |
 | GeoRecall Stage 3 训练 | `Wan21/stage3_train.py` / `run_stage3_georecall.sh` | 同一长库、选定的当前 Stage 2 权重 |
 | Stage 1 推理 | `Wan21/wan_inference.py` + 双向配置 | Stage 1 权重、提示词文件、相机条件 |
 | 当前 Stage 2 推理 | `Wan21/stage2_infer.py` | 单条提示词、20 个相机姿态 |
+| Stage 2.5 推理 | `Wan21/stage2d5_infer.py` | Stage2d5权重、分块文本schedule、20个相机姿态 |
 | GeoRecall 推理 | `Wan21/stage3_infer.py` | 正式训练后的 Stage 3 权重、块对齐且不超过上限的轨迹 |
 
 不要把旧 `wan_inference.py` 的 camera-memory 分支当成新 Stage 2/3 入口；不要把 Stage 2 权重当成已经训练过 GeoRecall 的权重。
@@ -245,6 +247,8 @@ torchrun --nnodes=1 --nproc_per_node=8 \
 <a id="stage2-training"></a>
 ### 4.2 Stage 2：当前短程因果训练
 
+下面保留默认5000步的新实验配方；本次服务器运行已按要求在完整4000保存后结束，实际部署已转入Stage2d5，见第8节。不要用本节命令覆盖或恢复Stage2d5输出。
+
 已有部署使用 `checkpoints/stage1/8000/model.pt`。新 Stage 1 训练则选择实际完成的文件，例如 `checkpoints/stage1/<run>/checkpoint_model_008000/model.pt`。
 
 ```bash
@@ -318,6 +322,12 @@ LOG_DIR="logs/stage3/$RUN3" \
 
 <a id="recovery"></a>
 ## 5. 检查点与中断恢复
+
+**云端与本地保留策略不同。** [私有HF模型仓库](https://huggingface.co/myliu-cn/MAI-WM-Stage2)
+当前只在4000步保留完整的model/AdamW/EMA/RNG/data及completion marker；
+1000/2000/3000的 `model.pt` 仍含原始raw/EMA权重，但不再包含精确续训状态。
+云端旧状态LFS对象和历史已清理，不能继续依赖旧commit下载；服务器完整checkpoint与独立备份仍保留。
+不要给旧权重补入其他步的marker或rank文件来伪造恢复。下载4000完整目录后仍须满足下述严格合同。
 
 **新训练默认 `RESUME_FROM=none`；只有显式指定才恢复。** 为新训练分配新目录，不以原实验名重跑或覆盖权重。恢复当前 Stage 2 的例子：
 
@@ -502,20 +512,27 @@ GPU/FSDP 集成检查默认 opt-in，开关见 [test_stage3_cuda.py](../Wan21/te
 <a id="deployment"></a>
 ## 8. 当前服务器部署索引
 
-以下是**2026-11-02 的部署位置记录，不是可移植默认值，也不保证以后进程仍存活**。先只读查看，再决定是否需要操作。
+以下是**2026-11-07 的部署位置记录，不是可移植默认值，也不保证以后进程仍存活**。先只读查看，再决定是否需要操作。
 
 | 项目 | 位置 |
 |---|---|
 | 仓库根目录 | `/mnt/3fs/hy/home-hongyuanzhu/mingyu/MAI-WM` |
 | 已有Python环境 | `/mnt/3fs/hy/test_model/.trellis2-runtime/envs/mai` |
-| 当前tmux | `maiwm-stage2-stage1cam:train` |
-| 当前实验名 | `short_causal_minwm_stage1cam_20261101_b32` |
-| 日志 | `logs/stage2/short_causal_minwm_stage1cam_20261101_b32/` |
-| checkpoint | `checkpoints/stage2/short_causal_minwm_stage1cam_20261101_b32/` |
-| 部署runner | 项目同级 `WatchingDog/stage2_stage1cam_20261101/run_training.sh` |
+| 当前tmux | `maiwm-stage2d5-night:train.0` |
+| 当前实验名 | `epic90_from4000_20261107_b32` |
+| 日志 | `logs/stage2d5/epic90_from4000_20261107_b32_resume_20261107_012904_1969760/` |
+| checkpoint | `checkpoints/stage2d5/epic90_from4000_20261107_b32/` |
+| 生产配置 | `Wan21/configs/stage2d5_epic5000.yaml`：batch32、总计5000步、每200步保存 |
+| 部署runner | 项目同级 `OvernightStage2d5/20261107/scripts/run_stage2d5_epic90.sh resume` |
+| 最新启动记录 | 项目同级 `OvernightStage2d5/20261107/artifacts/training_launch_resume.json` |
+| 已完成Stage2 | `checkpoints/stage2/short_causal_minwm_stage1cam_20261101_b32/`，保留1000/2000/3000/4000 |
+| Stage2/4000八视频 | `outputs/stage2_4000_four_actions_20261107/` |
 | 共享相机改动与启动记录 | `logs/stage2/stage1_camera_alignment_20261101/` |
 
-当前运行从 Stage1/8000 新初始化，使用自然比例、起始20 latent与共享相机归一化。此前两个短程实验及更早CCM/PAM-TF结果单独保留，不与当前完整状态混用。
+当前Stage2d5从Stage2/4000 EMA初始化，复用原相机约定与13,356条回放记录，
+新增11,791条训练事件片段、6,696个独立主动作。真实8卡完整step2保存和恢复至step3/4/5已完成；
+这不是5000步训练已经结束，也不是动作生成质量已经验证。数据和方法详见[Stage2d5指南](stage2d5.md)。
+此前Stage2及更早CCM/PAM-TF结果单独保留，不与当前完整状态混用。
 
 在这台服务器的新终端中，可明确选择已有环境路径，而不依赖同名 Conda 环境的搜索结果；这只设置当前 shell，不安装或升级依赖：
 
@@ -525,15 +542,21 @@ export PATH="/mnt/3fs/hy/test_model/.trellis2-runtime/envs/mai/bin:$PATH"
 export PYTHONPATH="$PWD/Wan21:$PWD/shared${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
-部署runner检查八卡空闲并复用信号审计；它是**一次性启动器，不是持续等待/自动重试看门狗**。更老的watcher可能固定了其他实验、1000步或90分钟延迟，不能直接用于当前运行。项目标准launcher本身也不提供资源预约或自动抢占。
+部署runner检查八卡空闲并复用信号审计；它是**一次性恢复入口，不是持续等待/自动重试看门狗**。
+旧 `maiwm-stage2-stage1cam:gpu-watch` 固定的Stage2/3800已删除，不能再启动。
+项目标准launcher本身也不提供资源预约或自动抢占。Stage2d5的每200步保存文件不属于旧Stage2清理范围。
 
 只读查看当前会话：
 
 ```bash
-tmux display-message -p -t maiwm-stage2-stage1cam:train \
+tmux display-message -p -t maiwm-stage2d5-night:train.0 \
   'pane=#{pane_id} dead=#{pane_dead} pid=#{pane_pid}'
-tmux capture-pane -p -t maiwm-stage2-stage1cam:train -S -30
+tail -n 10 ../OvernightStage2d5/20261107/logs/training_resume_runner.log
 ```
+
+该窗格输出重定向到日志，窗格无滚动文字不代表停止。仅当 `dead=1` 且GPU已重新分配给本任务时，
+可执行 `tmux respawn-pane -t maiwm-stage2d5-night:train.0`，不加 `-k`；
+它严格选择该实验最近的完整checkpoint，不会回退到fresh。恢复细节见[生产运行记录](stage2d5.md#production-run)。
 
 <a id="legacy"></a>
 ## 9. 历史方法索引

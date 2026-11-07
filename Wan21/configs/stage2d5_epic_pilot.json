@@ -1,0 +1,509 @@
+{
+  "stage2d5_version": 2,
+  "dataset": "EPIC-KITCHENS-100-Fields",
+  "license": "CC-BY-NC-4.0",
+  "scope": "locked 14-video pilot, not the full corpus",
+  "annotation_commit": "ea8b40457a400c3fffa1c7f406ef3dc169cc2522",
+  "fields_code_commit": "e5cd4fdfbbf130a9f6266dcb536f17bb52136f64",
+  "assets": [
+    {
+      "path": "metadata/EPIC_100_train.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/EPIC_100_train.csv",
+      "bytes": 8415872,
+      "sha256": "a3a7ef2e397bd8af12bd0496b09d61b1f2c1f3f6e1726fa86af50a27f4855e87"
+    },
+    {
+      "path": "metadata/EPIC_100_validation.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/EPIC_100_validation.csv",
+      "bytes": 1184998,
+      "sha256": "35f7932ba0a1127a96cac215a98d35398946f343e3cea9ad6688ed17eee9d75d"
+    },
+    {
+      "path": "metadata/EPIC_100_video_info.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/EPIC_100_video_info.csv",
+      "bytes": 27721,
+      "sha256": "75fd040f6662cb407b4ca2eed4811ca94df280a1aba00b6bf8a5cd286deff382"
+    },
+    {
+      "path": "metadata/EPIC_100_verb_classes.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/EPIC_100_verb_classes.csv",
+      "bytes": 13402,
+      "sha256": "aab8bf210d0234b6facb9b191ae402c03a5f8965d123586b4762d3468a85033e"
+    },
+    {
+      "path": "metadata/EPIC_100_noun_classes.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/EPIC_100_noun_classes.csv",
+      "bytes": 49357,
+      "sha256": "40f0a81c5bd06b33050df9f0bd17cd3c2fccd759f9581e4e5e04fec7562be893"
+    },
+    {
+      "path": "metadata/license.txt",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/epic-kitchens-100-annotations/ea8b40457a400c3fffa1c7f406ef3dc169cc2522/license.txt",
+      "bytes": 481,
+      "sha256": "acb7384c3f73cc96367ac132bc0bd57efa38c4495c17781032a2cf1444b65ebe"
+    },
+    {
+      "path": "metadata/md5.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/download-scripts-100/4f11fb2b579833f360c3c7bb917bf1e24a9787b5/data/md5.csv",
+      "bytes": 236630,
+      "sha256": "3f9c31899ff5807c8f0fed5d26a8fe62300f3f4c40dc3eea767345212c2e83c7"
+    },
+    {
+      "path": "metadata/epic_55_splits.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/download-scripts-100/4f11fb2b579833f360c3c7bb917bf1e24a9787b5/data/epic_55_splits.csv",
+      "bytes": 7214,
+      "sha256": "5acf8b924a51819b7dda91cb56b867f6fc08d367dd0e3f6c99ecdb0f8a9c45e4"
+    },
+    {
+      "path": "metadata/epic_100_splits.csv",
+      "url": "https://raw.githubusercontent.com/epic-kitchens/download-scripts-100/4f11fb2b579833f360c3c7bb917bf1e24a9787b5/data/epic_100_splits.csv",
+      "bytes": 58813,
+      "sha256": "7f03f09311ebe28d9a4b4b825041dd476fdee8b828d725de2e0bd89d253593f8"
+    },
+    {
+      "path": "videos/P01_108.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P01/videos/P01_108.MP4",
+      "bytes": 423860617,
+      "sha256": "b41bfdfb6b5d0541ab7887b066778004a50cbee68a2f66cb7c0ea6356898fdac",
+      "md5": "11ef98ae1368dfcdc2a6e421211051d6"
+    },
+    {
+      "path": "rgb_reference/P01_108.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P01/rgb_frames/P01_108.tar",
+      "bytes": 130570240,
+      "sha256": "dede4c9ed5d9765d3515c44c2cc2177a276a344db1d34a3205d9e6b4343e43c8",
+      "md5": "23accc321107655d496e09acfcdb39d4"
+    },
+    {
+      "path": "videos/P01_103.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P01/videos/P01_103.MP4",
+      "bytes": 539901275,
+      "sha256": "482687f6e7fb1f1a2d0a12f69f11c6c01a06aa322422e22426f4fce6e47af1fb",
+      "md5": "c0619c77a4d8d80fb63a780f99c8b4a6"
+    },
+    {
+      "path": "rgb_reference/P01_103.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P01/rgb_frames/P01_103.tar",
+      "bytes": 154296320,
+      "sha256": "7133f6e50cd3872d46279df11e4503142bcebfdf681f2a47e51c0c7d91c39219",
+      "md5": "00cd688beb4812d46f901af77cf88504"
+    },
+    {
+      "path": "videos/P02_128.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P02/videos/P02_128.MP4",
+      "bytes": 409832254,
+      "sha256": "e0ef493e9b7ffebaeb3fea5223eaef3188b86da56033a1fd95543a8ceb2fb8c8",
+      "md5": "d0ea0de8d6847661261a2b1e51f629f0"
+    },
+    {
+      "path": "rgb_reference/P02_128.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P02/rgb_frames/P02_128.tar",
+      "bytes": 113336320,
+      "sha256": "424e244948b9814921cdb8913c648f5dafd0f4e9538ef40655e256f22025847e",
+      "md5": "b2b3f3d7a7b528dc98db3136053c46d1"
+    },
+    {
+      "path": "videos/P02_102.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P02/videos/P02_102.MP4",
+      "bytes": 687972909,
+      "sha256": "ce4213b1d95b7b47970877a0574e069227d6882c1262996ceaf1d8243ff3a772",
+      "md5": "4f4ce476638d39e1f470e06d92eb6c3f"
+    },
+    {
+      "path": "rgb_reference/P02_102.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P02/rgb_frames/P02_102.tar",
+      "bytes": 198379520,
+      "sha256": "2446e83bea4ad92ccada83f046db4866dc758aa4e839ddb5a24984bbe051530a",
+      "md5": "ff32f3b3067827e8433bbb132baea7c6"
+    },
+    {
+      "path": "videos/P03_116.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P03/videos/P03_116.MP4",
+      "bytes": 172985741,
+      "sha256": "76bf07f4577ead9a0d300e36133b2314ba3d284b0e11b0c443f0d173f7ea2ac4",
+      "md5": "c566f842919c769ad04833263a9377ac"
+    },
+    {
+      "path": "rgb_reference/P03_116.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P03/rgb_frames/P03_116.tar",
+      "bytes": 45127680,
+      "sha256": "e1ee9313c852b6c823117d7e2f1bbead0b09b465e7ed009fc6b212f05bab8ece",
+      "md5": "f04c5bcdd0daa07af2240fbc1e1d5ada"
+    },
+    {
+      "path": "videos/P03_106.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P03/videos/P03_106.MP4",
+      "bytes": 269906992,
+      "sha256": "b78badd4aa364794ccbd0d10e5be3e3bf334f29027a8cceed53ad81171c9aa2b",
+      "md5": "5d0feea5aa4b4d685f7fa80c4b475f78"
+    },
+    {
+      "path": "rgb_reference/P03_106.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P03/rgb_frames/P03_106.tar",
+      "bytes": 83128320,
+      "sha256": "68e50c223468117e63c994767ef0bdc0221ffc2e68901ecdd689ebf6c18905b6",
+      "md5": "01174ccb1f18a231d12090dc68782dee"
+    },
+    {
+      "path": "videos/P04_102.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P04/videos/P04_102.MP4",
+      "bytes": 470553707,
+      "sha256": "a5b029d9ebf427b6527d17cffb47bb906b3efd04601ea810ecc4b30bf637b561",
+      "md5": "1395da53d62f613f0d3e2508b7b48fe4"
+    },
+    {
+      "path": "rgb_reference/P04_102.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P04/rgb_frames/P04_102.tar",
+      "bytes": 146370560,
+      "sha256": "660aa015f99682d36e16d384a48e4a00f2208b26a40a9766adb5ec9f71651798",
+      "md5": "3d15465a3cee8aa0a2b7fdb8c4a698d5"
+    },
+    {
+      "path": "videos/P04_108.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P04/videos/P04_108.MP4",
+      "bytes": 544358155,
+      "sha256": "7148f8a4f8cfc545e4a9850f4b7ce01f20243a99500fd4420ee12db1abe637c6",
+      "md5": "adaac7723b6e62231937b6174a605f1c"
+    },
+    {
+      "path": "rgb_reference/P04_108.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P04/rgb_frames/P04_108.tar",
+      "bytes": 182231040,
+      "sha256": "c113da66150348cadc36478afc016feb1d57940e5e34da80915dbbf106a7138d",
+      "md5": "2b9569b52a71fe2282b97be00fa9e0b2"
+    },
+    {
+      "path": "videos/P22_112.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P22/videos/P22_112.MP4",
+      "bytes": 1194212621,
+      "sha256": "a7d140f05daeeceed1c459a5d25cc6b35db33e3a465a7f69a6ccdb0f5ad5d14c",
+      "md5": "e7c80d0df475032792d628359f3d9636"
+    },
+    {
+      "path": "rgb_reference/P22_112.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P22/rgb_frames/P22_112.tar",
+      "bytes": 360581120,
+      "sha256": "11aaf09be06d6e0787d968675ebc97238ea8801fbe5ce37280965851c90830e9",
+      "md5": "b8b990b83576d68173320a629ed64cb8"
+    },
+    {
+      "path": "videos/P22_101.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P22/videos/P22_101.MP4",
+      "bytes": 1111499554,
+      "sha256": "f713d535ffdc4235efe19115f7d9cf66b36c3370fdb3a068149dbbb23bc41ae5",
+      "md5": "f603acbec03f083b3757a4cee98adadc"
+    },
+    {
+      "path": "rgb_reference/P22_101.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P22/rgb_frames/P22_101.tar",
+      "bytes": 302868480,
+      "sha256": "aca80fcb697e0d0a2498095271dd4f870483a962f6c8b1b47974e2c796a358c2",
+      "md5": "3436a3e8bef3df94242431e91a666944"
+    },
+    {
+      "path": "videos/P28_112.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P28/videos/P28_112.MP4",
+      "bytes": 1083142674,
+      "sha256": "ffeeb54f4a2b32d71d67c1185432c35d2b9a9921f9f82886b034c9669239ac12",
+      "md5": "0b96b59031c7532c1dd18eba511f1177"
+    },
+    {
+      "path": "rgb_reference/P28_112.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P28/rgb_frames/P28_112.tar",
+      "bytes": 347822080,
+      "sha256": "b00883577aae346359cd9c84be9eab9681f6fb6e7439c60ce5ea843501e4ea38",
+      "md5": "4ce863726d65ad7767395887785fc5af"
+    },
+    {
+      "path": "videos/P28_106.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P28/videos/P28_106.MP4",
+      "bytes": 599483910,
+      "sha256": "0acd9dc6b24d0d38805c2751b54b55234da5046062c366b7ef2a21b003b98f99",
+      "md5": "415684a0a2654c12a3970de39c571fbe"
+    },
+    {
+      "path": "rgb_reference/P28_106.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P28/rgb_frames/P28_106.tar",
+      "bytes": 202741760,
+      "sha256": "761242c139d6b80c455f76786a7d4c408e68fc6458f652d5d5f944ba78212d02",
+      "md5": "68632b98385221f016d57735f294e121"
+    },
+    {
+      "path": "videos/P07_107.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P07/videos/P07_107.MP4",
+      "bytes": 532857266,
+      "sha256": "85282a35564fb4048faa2d02ede17c5d2147d289a667e24505112862fed267d5",
+      "md5": "d921912e637a830dc4af0d3dc0bd085b"
+    },
+    {
+      "path": "rgb_reference/P07_107.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P07/rgb_frames/P07_107.tar",
+      "bytes": 156846080,
+      "sha256": "a4c93f20d468f149456ac435e0a13321f2726c5f75b020db24a9b06aef9e271f",
+      "md5": "def87f3bfce7b31636eb96e3ba5d048d"
+    },
+    {
+      "path": "videos/P09_105.MP4",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P09/videos/P09_105.MP4",
+      "bytes": 405431096,
+      "sha256": "9923295a7614a77494b3ada6c423181864cde90c6533eef59cac8fb93da1bc26",
+      "md5": "c096006fce493dd8f431d855aa1ab4ca"
+    },
+    {
+      "path": "rgb_reference/P09_105.tar",
+      "url": "https://data.bris.ac.uk/datasets/2g1n6qdydwa9u22shpxqzp0t8m/P09/rgb_frames/P09_105.tar",
+      "bytes": 133089280,
+      "sha256": "3db7618d7b7dbc49dacd7840453cd7fd0d91a4d0042d89726b1994b1c53520e7",
+      "md5": "ee6b670a5f9ea3b622caa4212f5c73f2"
+    }
+  ],
+  "camera_archive": {
+    "path": "epic_fields_json_format.zip",
+    "url": "https://www.dropbox.com/sh/s8y3xm06zjahopq/AADc8tenyIjm1LfIsVeslP18a?dl=1",
+    "bytes": 7910540428,
+    "sha256": "854b8c393bbc2b801eba941690b07c8009d165a20b38bf05a68f930201191e8e",
+    "checksum_provenance": "locally pinned SHA256; upstream SHA512 was not retrieved"
+  },
+  "pose_members": [
+    {
+      "member": "P01_108.json",
+      "path": "poses/P01_108.json",
+      "bytes": 3942086,
+      "sha256": "696a51cc469c5f9565b5e4c626edab491a923d8745076883bd1e931de5705160"
+    },
+    {
+      "member": "P01_103.json",
+      "path": "poses/P01_103.json",
+      "bytes": 5122234,
+      "sha256": "3bad35297c8829a7b70215898433568faef38cf1f164805a0b69e94e3108dfd4"
+    },
+    {
+      "member": "P02_128.json",
+      "path": "poses/P02_128.json",
+      "bytes": 3644837,
+      "sha256": "e10b455814fc10dccd2ea4e88150a24c4a1394676beadad175a3b6fe5c7ec670"
+    },
+    {
+      "member": "P02_102.json",
+      "path": "poses/P02_102.json",
+      "bytes": 6045234,
+      "sha256": "0eae07c72e40919f7f6843417b1e7342fd0f2005484a27ff555013908d3d81ab"
+    },
+    {
+      "member": "P03_116.json",
+      "path": "poses/P03_116.json",
+      "bytes": 1714863,
+      "sha256": "091cf224772d82dced67b722e1c5b0ac8abf28bdd519c7c1f6fc9b9db951550c"
+    },
+    {
+      "member": "P03_106.json",
+      "path": "poses/P03_106.json",
+      "bytes": 2628374,
+      "sha256": "b1996098bb33b03b0c49f433f1eb61d05209483e56c39c8214cf461a6e89ba20"
+    },
+    {
+      "member": "P04_102.json",
+      "path": "poses/P04_102.json",
+      "bytes": 5079041,
+      "sha256": "98c468834d82f099b0440225695dcaf0b38ee1ae1734a7361b45df7969ef5434"
+    },
+    {
+      "member": "P04_108.json",
+      "path": "poses/P04_108.json",
+      "bytes": 5682947,
+      "sha256": "a2a0975095cba582a706f94848234a699fea33749732b4d1ea8531a170d3c1d0"
+    },
+    {
+      "member": "P22_112.json",
+      "path": "poses/P22_112.json",
+      "bytes": 8724961,
+      "sha256": "3277c94362f7ce8d3e980f5b36c55216642b3f207fc7c031215390bab168f07a"
+    },
+    {
+      "member": "P22_101.json",
+      "path": "poses/P22_101.json",
+      "bytes": 8258384,
+      "sha256": "97fa0e9ce90e32f3a2ea184b687115ba28774903bf8e2a52909464d54b68dc4d"
+    },
+    {
+      "member": "P28_112.json",
+      "path": "poses/P28_112.json",
+      "bytes": 8736177,
+      "sha256": "46b5afd8d27b9d5fc43e868bd7ce74b96e2ab81dd75024d513e69e976c3f2010"
+    },
+    {
+      "member": "P28_106.json",
+      "path": "poses/P28_106.json",
+      "bytes": 6453918,
+      "sha256": "b5fc10b24ff49ac760f86646985f5ec6735a95ccdf0c2d667895be49d613eb2a"
+    },
+    {
+      "member": "P07_107.json",
+      "path": "poses/P07_107.json",
+      "bytes": 3196676,
+      "sha256": "b9f27a96d2d549714bdb7e2f1d9e0881868d33fba1001df3909d6b97ce65cfb7"
+    },
+    {
+      "member": "P09_105.json",
+      "path": "poses/P09_105.json",
+      "bytes": 2669649,
+      "sha256": "571ce8724490984e01e4267fbf28e5474b41b6b69025b37ed079ee4715732ec3"
+    }
+  ],
+  "videos": [
+    {
+      "video_id": "P01_108",
+      "participant": "P01",
+      "split": "train",
+      "video": "videos/P01_108.MP4",
+      "video_sha256": "b41bfdfb6b5d0541ab7887b066778004a50cbee68a2f66cb7c0ea6356898fdac",
+      "poses": "poses/P01_108.json",
+      "poses_sha256": "696a51cc469c5f9565b5e4c626edab491a923d8745076883bd1e931de5705160",
+      "reference_frames": "rgb_reference/P01_108.tar",
+      "reference_frames_sha256": "dede4c9ed5d9765d3515c44c2cc2177a276a344db1d34a3205d9e6b4343e43c8"
+    },
+    {
+      "video_id": "P01_103",
+      "participant": "P01",
+      "split": "train",
+      "video": "videos/P01_103.MP4",
+      "video_sha256": "482687f6e7fb1f1a2d0a12f69f11c6c01a06aa322422e22426f4fce6e47af1fb",
+      "poses": "poses/P01_103.json",
+      "poses_sha256": "3bad35297c8829a7b70215898433568faef38cf1f164805a0b69e94e3108dfd4",
+      "reference_frames": "rgb_reference/P01_103.tar",
+      "reference_frames_sha256": "7133f6e50cd3872d46279df11e4503142bcebfdf681f2a47e51c0c7d91c39219"
+    },
+    {
+      "video_id": "P02_128",
+      "participant": "P02",
+      "split": "train",
+      "video": "videos/P02_128.MP4",
+      "video_sha256": "e0ef493e9b7ffebaeb3fea5223eaef3188b86da56033a1fd95543a8ceb2fb8c8",
+      "poses": "poses/P02_128.json",
+      "poses_sha256": "e10b455814fc10dccd2ea4e88150a24c4a1394676beadad175a3b6fe5c7ec670",
+      "reference_frames": "rgb_reference/P02_128.tar",
+      "reference_frames_sha256": "424e244948b9814921cdb8913c648f5dafd0f4e9538ef40655e256f22025847e"
+    },
+    {
+      "video_id": "P02_102",
+      "participant": "P02",
+      "split": "train",
+      "video": "videos/P02_102.MP4",
+      "video_sha256": "ce4213b1d95b7b47970877a0574e069227d6882c1262996ceaf1d8243ff3a772",
+      "poses": "poses/P02_102.json",
+      "poses_sha256": "0eae07c72e40919f7f6843417b1e7342fd0f2005484a27ff555013908d3d81ab",
+      "reference_frames": "rgb_reference/P02_102.tar",
+      "reference_frames_sha256": "2446e83bea4ad92ccada83f046db4866dc758aa4e839ddb5a24984bbe051530a"
+    },
+    {
+      "video_id": "P03_116",
+      "participant": "P03",
+      "split": "train",
+      "video": "videos/P03_116.MP4",
+      "video_sha256": "76bf07f4577ead9a0d300e36133b2314ba3d284b0e11b0c443f0d173f7ea2ac4",
+      "poses": "poses/P03_116.json",
+      "poses_sha256": "091cf224772d82dced67b722e1c5b0ac8abf28bdd519c7c1f6fc9b9db951550c",
+      "reference_frames": "rgb_reference/P03_116.tar",
+      "reference_frames_sha256": "e1ee9313c852b6c823117d7e2f1bbead0b09b465e7ed009fc6b212f05bab8ece"
+    },
+    {
+      "video_id": "P03_106",
+      "participant": "P03",
+      "split": "train",
+      "video": "videos/P03_106.MP4",
+      "video_sha256": "b78badd4aa364794ccbd0d10e5be3e3bf334f29027a8cceed53ad81171c9aa2b",
+      "poses": "poses/P03_106.json",
+      "poses_sha256": "b1996098bb33b03b0c49f433f1eb61d05209483e56c39c8214cf461a6e89ba20",
+      "reference_frames": "rgb_reference/P03_106.tar",
+      "reference_frames_sha256": "68e50c223468117e63c994767ef0bdc0221ffc2e68901ecdd689ebf6c18905b6"
+    },
+    {
+      "video_id": "P04_102",
+      "participant": "P04",
+      "split": "train",
+      "video": "videos/P04_102.MP4",
+      "video_sha256": "a5b029d9ebf427b6527d17cffb47bb906b3efd04601ea810ecc4b30bf637b561",
+      "poses": "poses/P04_102.json",
+      "poses_sha256": "98c468834d82f099b0440225695dcaf0b38ee1ae1734a7361b45df7969ef5434",
+      "reference_frames": "rgb_reference/P04_102.tar",
+      "reference_frames_sha256": "660aa015f99682d36e16d384a48e4a00f2208b26a40a9766adb5ec9f71651798"
+    },
+    {
+      "video_id": "P04_108",
+      "participant": "P04",
+      "split": "train",
+      "video": "videos/P04_108.MP4",
+      "video_sha256": "7148f8a4f8cfc545e4a9850f4b7ce01f20243a99500fd4420ee12db1abe637c6",
+      "poses": "poses/P04_108.json",
+      "poses_sha256": "a2a0975095cba582a706f94848234a699fea33749732b4d1ea8531a170d3c1d0",
+      "reference_frames": "rgb_reference/P04_108.tar",
+      "reference_frames_sha256": "c113da66150348cadc36478afc016feb1d57940e5e34da80915dbbf106a7138d"
+    },
+    {
+      "video_id": "P22_112",
+      "participant": "P22",
+      "split": "train",
+      "video": "videos/P22_112.MP4",
+      "video_sha256": "a7d140f05daeeceed1c459a5d25cc6b35db33e3a465a7f69a6ccdb0f5ad5d14c",
+      "poses": "poses/P22_112.json",
+      "poses_sha256": "3277c94362f7ce8d3e980f5b36c55216642b3f207fc7c031215390bab168f07a",
+      "reference_frames": "rgb_reference/P22_112.tar",
+      "reference_frames_sha256": "11aaf09be06d6e0787d968675ebc97238ea8801fbe5ce37280965851c90830e9"
+    },
+    {
+      "video_id": "P22_101",
+      "participant": "P22",
+      "split": "train",
+      "video": "videos/P22_101.MP4",
+      "video_sha256": "f713d535ffdc4235efe19115f7d9cf66b36c3370fdb3a068149dbbb23bc41ae5",
+      "poses": "poses/P22_101.json",
+      "poses_sha256": "97fa0e9ce90e32f3a2ea184b687115ba28774903bf8e2a52909464d54b68dc4d",
+      "reference_frames": "rgb_reference/P22_101.tar",
+      "reference_frames_sha256": "aca80fcb697e0d0a2498095271dd4f870483a962f6c8b1b47974e2c796a358c2"
+    },
+    {
+      "video_id": "P28_112",
+      "participant": "P28",
+      "split": "train",
+      "video": "videos/P28_112.MP4",
+      "video_sha256": "ffeeb54f4a2b32d71d67c1185432c35d2b9a9921f9f82886b034c9669239ac12",
+      "poses": "poses/P28_112.json",
+      "poses_sha256": "46b5afd8d27b9d5fc43e868bd7ce74b96e2ab81dd75024d513e69e976c3f2010",
+      "reference_frames": "rgb_reference/P28_112.tar",
+      "reference_frames_sha256": "b00883577aae346359cd9c84be9eab9681f6fb6e7439c60ce5ea843501e4ea38"
+    },
+    {
+      "video_id": "P28_106",
+      "participant": "P28",
+      "split": "train",
+      "video": "videos/P28_106.MP4",
+      "video_sha256": "0acd9dc6b24d0d38805c2751b54b55234da5046062c366b7ef2a21b003b98f99",
+      "poses": "poses/P28_106.json",
+      "poses_sha256": "b5fc10b24ff49ac760f86646985f5ec6735a95ccdf0c2d667895be49d613eb2a",
+      "reference_frames": "rgb_reference/P28_106.tar",
+      "reference_frames_sha256": "761242c139d6b80c455f76786a7d4c408e68fc6458f652d5d5f944ba78212d02"
+    },
+    {
+      "video_id": "P07_107",
+      "participant": "P07",
+      "split": "validation",
+      "video": "videos/P07_107.MP4",
+      "video_sha256": "85282a35564fb4048faa2d02ede17c5d2147d289a667e24505112862fed267d5",
+      "poses": "poses/P07_107.json",
+      "poses_sha256": "b9f27a96d2d549714bdb7e2f1d9e0881868d33fba1001df3909d6b97ce65cfb7",
+      "reference_frames": "rgb_reference/P07_107.tar",
+      "reference_frames_sha256": "a4c93f20d468f149456ac435e0a13321f2726c5f75b020db24a9b06aef9e271f"
+    },
+    {
+      "video_id": "P09_105",
+      "participant": "P09",
+      "split": "validation",
+      "video": "videos/P09_105.MP4",
+      "video_sha256": "9923295a7614a77494b3ada6c423181864cde90c6533eef59cac8fb93da1bc26",
+      "poses": "poses/P09_105.json",
+      "poses_sha256": "571ce8724490984e01e4267fbf28e5474b41b6b69025b37ed079ee4715732ec3",
+      "reference_frames": "rgb_reference/P09_105.tar",
+      "reference_frames_sha256": "3db7618d7b7dbc49dacd7840453cd7fd0d91a4d0042d89726b1994b1c53520e7"
+    }
+  ]
+}
