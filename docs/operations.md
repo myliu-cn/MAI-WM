@@ -283,13 +283,14 @@ LOG_DIR="logs/stage2/$RUN2" \
 默认 SP=1。仅在**新实验**中可以更换 GPU 数，并在独立配置中对应修改累积次数：全局 batch 等于每卡 batch × 数据并行 rank 数 × 累积次数。保持 batch32 时，4/2/1 卡需相应累积 8/16/32；这不保证单卡显存足够，也不能据此改变现有 full-state resume 的 rank 布局。
 
 <a id="stage3-training"></a>
-### 4.3 Stage 3：GeoRecall（尚未正式训练）
+### 4.3 Stage 3：GeoRecall（Stage2/4000 EMA直接初始化）
 
-先确认 Stage 2 checkpoint 质量与完整性，再显式设置 `STAGE2_CKPT`。**Stage 3 YAML 中的默认初始化路径仍指向历史实验的 step5000，不能假设该文件存在或属于当前运行。**
+先确认 Stage 2 checkpoint 完整性及GPU分配，再显式设置 `STAGE2_CKPT`。当前默认路径已改为实际完成的Stage2/4000，`stage3_init_ema: true`要求其EMA存在；**跳过已停止的Stage2d5，不恢复其优化器或数据状态**。新记忆模块从头初始化，主干不重新随机初始化。
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
-INIT2="checkpoints/stage2/your_completed_run/checkpoint_model_005000/model.pt"
+export ALLOW_TRAINING=1
+INIT2="checkpoints/stage2/short_causal_minwm_stage1cam_20261101_b32/checkpoint_model_004000/model.pt"
 test -f "$INIT2"
 RUN3="georecall_$(date -u +%Y%m%d_%H%M%S)"
 mkdir -p "logs/stage3/$RUN3"
@@ -302,23 +303,29 @@ LOG_DIR="logs/stage3/$RUN3" \
   2>&1 | tee "logs/stage3/$RUN3/console.log"
 ```
 
-将 `your_completed_run` 替换为已选定的实验目录，不要原样运行占位路径。
+部署已有运行时不要再次执行这个新实验示例。Launcher拒绝已占用GPU，固定`NCCL_CROSS_NIC=1`后再构建恢复合同；这不是资源预约，也不会终止其他进程。
 
-| Stage 3 独立初始配方 | 值 |
+| Stage 3 当前配方 | 值 |
 |---|---|
 | 常规模型窗口 | 最近 4 latent + 16 个目标 latent |
-| 来源 horizon | 32 / 64 / 124，切换边界为已完成步数 0 / 1000 / 2500 |
+| 主干相机尺度 | `backbone_camera_normalization: stage2_window`；与Stage2一致，按整个已给定局部窗口的最大位移归一化 |
+| 来源 horizon | 32 / 64 / 124，切换边界为已完成步数 0 / 500 / 1500；约7.8/15.8/30.8秒 |
 | 来源混合 | 75% timed primary / 25% auxiliary，不是 Stage 2 的自然比例 |
-| batch / 预算 | 32 / 6000 optimizer steps |
-| backbone / memory LR | `5e-7` / `5e-5`；200 步 warmup，cosine 至起始峰值的 0.2 |
-| 优化器 / 裁剪 | AdamW betas `(0.9,0.999)`、WD `0.01`、clip `1` |
+| batch / 预算 | `1 × 8 × 4 = 32` / 5000 optimizer steps |
+| backbone / memory LR | 恒定`2e-6` / `2e-5`，无warmup、无衰减 |
+| 优化器 / 裁剪 | AdamW betas `(0,0.999)`、WD `0.01`、clip `10` |
+| 目标噪声 / 文本 dropout | 与Stage2一致：CPU高斯噪声、表索引`[20,980)`、四-latent块内共享；dropout `0` |
 | bootstrap / memory dropout | `0.15` / `0.1` |
 | loss | FM + `0.1 × SmoothL1 recall + 0.01 × latent edge` |
 | 记忆预算 / 深度候选 | 128 latent / 8 |
 | EMA / 保存 | step200 起、decay0.999；step2、每200步、最终步 |
-| 推理默认 | 30 步 Euler、shift5、CFG5 |
+| 推理默认 | 50步UniPC、shift5、CFG3，优先EMA |
 
-这些是待调优的研究配置，没有被 Stage 2 的 minWM 对齐自动覆盖。首次只严格加载 Stage 2 backbone，新 memory 单独初始化；完整 Stage 3 恢复才加载所有新增参数。
+不因为序列变长而提高预训练主干LR；新记忆分支没有预训练权重，因此使用约10倍LR，零初始化的记忆gate限制初始扰动。这是保守实验起点，不是最优超参数结论。保持75%定时来源是为了让长程时间监督有真实依据；辅助图像序列不冒充30秒动态视频。
+
+首次8卡预跑在第二步暴露了旧前缀尺度导致的PRoPE梯度异常，已停下诊断，异常状态不作为后续训练起点。相机归一化修正需训练与推理同步；采用整段局部控制轨迹定尺度，不对未知未来相机宣称严格在线等价性。重新启动必须从Stage2/4000 EMA开始，不能直接续训旧数值异常的两步checkpoint。
+
+现有数据：3236条定时来源均达到124 latent，另有10120条辅助记录，无需重新预处理。完整保存包括两个优化器参数组和全部记忆参数。首次初始化使用Stage2 EMA；恢复Stage3必须使用其raw训练权重及相匹配的优化器，EMA继续按原状态更新。
 
 <a id="recovery"></a>
 ## 5. 检查点与中断恢复
@@ -374,7 +381,7 @@ checkpoint_model_001400/
 <a id="inference"></a>
 ## 6. 推理与相机输入
 
-先执行公共环境设置，选择可用单卡。阶段默认采样条件不同，默认视频不能直接当成公平的跨阶段比较。
+先执行公共环境设置，选择可用单卡。Stage2/3当前默认solver、步数及CFG已经对齐，但窗口、历史和相机尺度仍有区别，默认视频不能直接当成完全等价的跨阶段比较。
 
 ### 6.1 Stage 1
 
@@ -428,9 +435,9 @@ CUDA_VISIBLE_DEVICES=0 python Wan21/stage3_infer.py \
   --output "outputs/stage3/gallery_$(date -u +%Y%m%d_%H%M%S).mp4"
 ```
 
-示例只是覆盖四类动作，不代表最后回到初始朝向。`num_latents` 须为正四的倍数且不超过128。默认 raw，显式 `--use_ema` 要求存在 EMA；`--no_memory` 禁用提示残差用于同权重质量消融，不跳过全部记忆计算。配置中的阶段、近期块、目标块、历史容量和深度数必须与保存权重一致。
+示例只是覆盖四类动作，不代表最后回到初始朝向。`num_latents` 须为正四的倍数且不超过128。默认优先EMA；没有EMA的启动断点会明确提示并用raw，显式`--use_ema`则要求EMA存在，`--use_raw`强制raw。`--no_memory`禁用提示残差用于同权重质量消融，不跳过全部记忆计算。配置中的阶段、近期块、目标块、历史容量和深度数必须与保存权重一致。
 
-Stage 3 输出同名 JSON 记录帧数、相机字符串、历史计数和 memory 开关；为完整复现实验，另外保存原配置及 raw/EMA、solver、CFG信息，不能假定其 JSON 包含 Stage 2 新入口的全部字段。
+Stage3输出同名JSON记录帧数、相机字符串、历史计数、memory开关、实际raw/EMA角色、solver、采样步数、CFG、shift及负提示词；完整复现仍需保存配置和checkpoint身份。
 
 <a id="inference-controls"></a>
 ### 6.4 轨迹、时长与公平对照
@@ -469,7 +476,7 @@ tail -n 40 "logs/stage2/$RUN2/console.log"
 find "checkpoints/stage2/$RUN2" -maxdepth 2 -name training_state.json -print
 ```
 
-主要指标包括 `step/loss/fm_loss/grad_norm/lr/seconds/crop_start/supervised_latents`。当前 Stage 2 应一直 `crop_start=0`、`supervised_latents=20`、`lr=2e-6`。Stage 3 另外观察 `recall_loss/recall_edge/coverage/depth_entropy/memory_gain/revisit_available/revisit_selected`；低回读误差不能单独代表生成回环正确。
+主要指标包括 `step/loss/fm_loss/grad_norm/lr/seconds/crop_start/supervised_latents`。当前 Stage 2 应一直 `crop_start=0`、`supervised_latents=20`、`lr=2e-6`。Stage3另外观察`memory_lr/recall_loss/recall_edge/coverage/depth_entropy/memory_gain/source_horizon/history_frames_before_targets/revisit_available/revisit_selected`；常规16个目标latent，主干/记忆LR为2e-6/2e-5。低回读误差不能单独代表生成回环正确。
 
 ### 7.2 回归命令（安排在独立验证时段）
 
@@ -512,15 +519,32 @@ GPU/FSDP 集成检查默认 opt-in，开关见 [test_stage3_cuda.py](../Wan21/te
 <a id="deployment"></a>
 ## 8. 当前服务器部署索引
 
-以下是**2026-11-07 的部署位置记录，不是可移植默认值，也不保证以后进程仍存活**。先只读查看，再决定是否需要操作。
+**2026-11-09：Stage2d5训练和看门狗已停止，只保留1000/2000/3000完整checkpoint。Stage3已从Stage2/4000 EMA直接启动，实验名为`georecall_from_stage2_4000_20261109_b32`。** 操作证据位于项目同级`Stage3GeoRecall/20261109_from_stage2_4000/`；配置为`Wan21/configs/stage3_georecall.yaml`。18:19（UTC+8）已确认原生8卡保存第2步、完整恢复及连续第3–6步；启动状态以该目录最新运行记录为准，不凭文档推断进程仍然存活。
+
+| 当前Stage3 | 位置/约束 |
+|---|---|
+| 训练tmux | `maiwm-stage3-georecall:train.0` |
+| checkpoint | `checkpoints/stage3/georecall_from_stage2_4000_20261109_b32/` |
+| 当前日志目录 | 读取项目同级`Stage3GeoRecall/20261109_from_stage2_4000/training_launch.json`中的`log_dir` |
+| 正式启动证据 | 同目录`native_training_verified.json` |
+| 断点证据 | 同目录`bootstrap_verified.json`，绑定修正后的第2步marker与9个payload哈希 |
+| runner | 同目录`run_stage3.sh`，`resume`恢复本实验最新完整checkpoint，目标累计5000步 |
+| 资源等待 | 同目录`wait_and_run_stage3.py resume`，每60秒检查8卡空闲后执行一次，无额外初始等待、不抢占、不自动重试失败训练 |
+| 首次交接 | `complete_stage3_handoff.py`已完成校验与续训交接，不是无限重启服务 |
+
+数值修复前的两步诊断checkpoint单独保留在`checkpoints/stage3/georecall_from_stage2_4000_20261109_b32_diagnostic_gradient_spike/`，不能将其当成当前生产恢复点。修正前第二步梯度范数约`1.08e11`，相同数据起点下修正后约`1.01`；恢复后的第3–6步约`0.18–0.34`。这验证了本次数值故障的修正，不是长程画质结论。
+
+恢复前先确认旧训练已退出。使用上述固定runner保持初始化绝对路径、环境、线程数和8-rank布局一致；若保留策略已删除启动时的第2步，它仍可交由原生恢复器选择更晚的完整checkpoint，无完整checkpoint时明确失败、不回退fresh。训练运行中不要重复执行runner。
+
+以下保留**2026-11-07的Stage2d5部署历史**，不再是当前推荐启动流程：
 
 | 项目 | 位置 |
 |---|---|
 | 仓库根目录 | `/mnt/3fs/hy/home-hongyuanzhu/mingyu/MAI-WM` |
 | 已有Python环境 | `/mnt/3fs/hy/test_model/.trellis2-runtime/envs/mai` |
-| 当前资源等待tmux | `maiwm-stage2d5-night:gpu-watch.0` |
+| 已停止的Stage2d5看门狗tmux | `maiwm-stage2d5-night:gpu-watch.0` |
 | 旧手动训练窗格 | `maiwm-stage2d5-night:train.0`；已不作为推荐入口，不与看门狗同时启动 |
-| 当前实验名 | `epic90_from4000_20261107_b32` |
+| 已结束Stage2d5实验名 | `epic90_from4000_20261107_b32` |
 | 日志前缀 | `logs/stage2d5/epic90_from4000_20261107_b32_constant2e6_` |
 | checkpoint | `checkpoints/stage2d5/epic90_from4000_20261107_b32/` |
 | 生产配置 | `Wan21/configs/stage2d5_epic5000.yaml`：恒定2e-6、无warmup/衰减，batch32、5000步、每200步保存 |
@@ -530,11 +554,11 @@ GPU/FSDP 集成检查默认 opt-in，开关见 [test_stage3_cuda.py](../Wan21/te
 | Stage2/4000八视频 | `outputs/stage2_4000_four_actions_20261107/` |
 | 共享相机改动与启动记录 | `logs/stage2/stage1_camera_alignment_20261101/` |
 
-当前Stage2d5从Stage2/4000 EMA初始化，复用原相机约定与13,356条回放记录，
+该Stage2d5实验从Stage2/4000 EMA初始化，复用原相机约定与13,356条回放记录，
 新增11,791条训练事件片段、6,696个独立主动作，期望事件/回放比例为25%/75%。
 用户已要求将当前配置直接改为恒定2e-6、无warmup，并清理旧配方的Stage2d5/2。
-因此当前从Stage2/4000 EMA重新初始化，不恢复旧warmup状态，也不保留额外学习率配置分支。
-此前真实8卡保存/恢复通过的是旧配方；新学习率的训练和生成质量不能据此认定已验证。
+因此该实验曾从Stage2/4000 EMA重新初始化，不恢复旧warmup状态，也不保留额外学习率配置分支。
+恒定学习率实验随后完成真实8卡保存/恢复及3000步生成测试，但交互跟随质量不足，现已停止。
 数据和方法详见[Stage2d5指南](stage2d5.md)。
 此前Stage2及更早CCM/PAM-TF结果单独保留，不与当前完整状态混用。
 
@@ -568,7 +592,7 @@ tail -n 10 ../WatchingDog/stage2d5_epic90_lr2e6_20261107/training_console.log
 看门狗窗格显示资源状态；训练启动后的输出写入上述训练日志。
 看门狗同目录的 `watchdog_state.json` 记录等待原因、GPU指标及下一步初始化/恢复计划，
 不能仅凭旧的启动成功记录判断当前训练还在运行。
-仅当看门狗窗格 `dead=1` 且希望重新进入等待流程时，执行
+只有用户明确要求重启该已结束分支、且看门狗窗格`dead=1`时，才执行
 `tmux respawn-pane -t maiwm-stage2d5-night:gpu-watch.0`，不加 `-k`；
 当前继承期限已到，重启不会再自动增加一小时。恢复细节见[生产运行记录](stage2d5.md#production-run)。
 

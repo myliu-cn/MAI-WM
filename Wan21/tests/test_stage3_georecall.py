@@ -17,6 +17,10 @@ from stages.stage3.memory import GeometryRecall
 from stages.stage3.dataset import RecallDataset, revisit_targets
 from stages.stage3.model import GeometryWorldGenerator, RecallDiffusionModel, take_frames
 from stages.stage3.inference import RecallPipeline
+from stages.stage3.trainer import RecallTrainer
+from stages.common import learning_rate
+from stages.stage2.inference import sample_chunk
+from wan_utils.camera_trajectory import normalize_viewmats_tensor
 from test_stage2_short import dense_attention, dense_text
 from test_training_resume_stage2 import make_data, small_causal, SmallText
 
@@ -30,7 +34,7 @@ def config():
          "depth_samples": 3, "source_chunk_size": 2, "max_history_frames": 32,
          "horizon_frames": [32], "horizon_steps": [0], "bootstrap_probability": 0,
          "history_sigma_max": 0, "memory_dropout": 0, "guidance_scale": 1,
-         "sampling_steps": 1},
+         "sampling_steps": 1, "sampling_solver": "euler", "stage3_init_ema": False},
     )
 
 
@@ -44,6 +48,66 @@ class RecallTests(unittest.TestCase):
     def setUp(self):
         torch.manual_seed(5)
         torch.set_num_threads(1)
+
+    def test_production_recipe_aligns_with_stage2_without_raising_backbone_lr(self):
+        stage2 = OmegaConf.load(ROOT / "Wan21/configs/stage2_short_causal.yaml")
+        stage3 = OmegaConf.load(ROOT / "Wan21/configs/stage3_georecall.yaml")
+        for key in ("lr", "beta1", "beta2", "weight_decay", "max_grad_norm",
+                    "condition_dropout", "total_batch_size", "batch_size", "grad_accum_steps",
+                    "ema_start_step", "ema_weight", "sampling_steps", "sampling_solver",
+                    "guidance_scale", "timestep_shift", "negative_prompt"):
+            self.assertEqual(stage3[key], stage2[key], key)
+        self.assertTrue(stage3.stage3_init_ema)
+        self.assertTrue(stage3.prefer_ema)
+        self.assertIn("checkpoint_model_004000/model.pt", stage3.generator_ckpt)
+        self.assertAlmostEqual(stage3.memory_lr / stage3.lr, 10)
+        self.assertEqual(list(stage3.horizon_frames), [32, 64, 124])
+        self.assertEqual(list(stage3.horizon_steps), [0, 500, 1500])
+        self.assertEqual(stage3.backbone_camera_normalization, "stage2_window")
+        self.assertEqual(stage3.max_steps, 5000)
+        for completed in range(stage3.max_steps + 1):
+            self.assertEqual(learning_rate(stage3, completed), 2e-6)
+
+    def test_initialization_requires_stage2_ema_but_resume_loads_stage3_raw(self):
+        generator = torch.nn.Module()
+        generator.backbone = torch.nn.Linear(2, 2, bias=False)
+        trainer = RecallTrainer.__new__(RecallTrainer)
+        trainer.config = OmegaConf.create({"stage3_init_ema": True})
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.pt"
+            torch.save({
+                "generator": {"weight": torch.ones(2, 2)},
+                "generator_ema": {"weight": torch.full((2, 2), 2.)},
+                "config": {"pipeline_stage": 2},
+            }, path)
+            trainer.initialize_weights(generator, path, False)
+            torch.testing.assert_close(generator.backbone.weight, torch.full((2, 2), 2.))
+            torch.save({
+                "generator": {"backbone.weight": torch.full((2, 2), 3.)},
+                "generator_ema": {"backbone.weight": torch.full((2, 2), 4.)},
+                "config": {"pipeline_stage": 3},
+            }, path)
+            trainer.initialize_weights(generator, path, True)
+            torch.testing.assert_close(generator.backbone.weight, torch.full((2, 2), 3.))
+            torch.save({"generator": {"weight": torch.ones(2, 2)},
+                        "config": {"pipeline_stage": 2}}, path)
+            with self.assertRaisesRegex(ValueError, "EMA weights are missing"):
+                trainer.initialize_weights(generator, path, False)
+            torch.save({"generator_ema": {"weight": torch.ones(2, 2)},
+                        "config": {"pipeline_stage": "stage2d5"}}, path)
+            with self.assertRaisesRegex(ValueError, "Stage2 checkpoint"):
+                trainer.initialize_weights(generator, path, False)
+
+    def test_invalid_curriculum_and_memory_settings_fail_before_opening_data(self):
+        trainer = RecallTrainer.__new__(RecallTrainer)
+        for change in ({"horizon_steps": [1]}, {"horizon_frames": [31]},
+                       {"memory_lr": float("nan")}, {"horizon_tail_probability": 2},
+                       {"stage3_init_ema": "yes"}, {"depth_samples": 1}):
+            with self.subTest(change=change), mock.patch("stages.stage3.trainer.RecallDataset") as dataset:
+                c = OmegaConf.merge(config(), change)
+                with self.assertRaises(ValueError):
+                    trainer.build_dataset(c)
+                dataset.assert_not_called()
 
     def retrieve(self, memory, source, source_views=None, query_views=None, ids=None, cutoff=20):
         views, Ks = cameras(source.shape[1])
@@ -182,16 +246,84 @@ class RecallTests(unittest.TestCase):
                 model = RecallDiffusionModel(c, torch.device("cpu"))
                 model.generator.backbone.model.head.head.weight.data.normal_(std=.02)
                 with mock.patch.object(model.generator.memory, "retrieve",
-                                       wraps=model.generator.memory.retrieve) as requests:
+                                       wraps=model.generator.memory.retrieve) as requests, \
+                        mock.patch("stages.stage3.model.torch.randint", wraps=torch.randint) as indices, \
+                        mock.patch("stages.stage3.model.torch.randn", wraps=torch.randn) as noise:
                     loss, metrics = model.loss(batch, SmallText()(["scene"]), 0)
                     torch.testing.assert_close(
                         requests.call_args_list[1].args[8], batch["recall_indices"] + 1)
+                    indices.assert_called_once_with(20, 980, (1, 16), device=torch.device("cpu"))
+                    noise.assert_called_once_with(torch.Size([1, 16, 16, 4, 4]), dtype=torch.float32)
                 self.assertTrue(torch.isfinite(loss))
                 loss.backward()
                 self.assertGreater(model.generator.memory.readout.weight.grad.abs().sum(), 0)
                 self.assertGreater(model.generator.memory_gain.grad.abs().sum(), 0)
                 self.assertEqual(metrics["supervised_latents"], 16)
+                self.assertEqual(metrics["memory_lr"], c.memory_lr)
                 self.assertGreaterEqual(float(metrics["recall_loss"]), 0)
+            finally:
+                dataset.close()
+
+    def test_rollout_passes_the_configured_sampler_to_every_chunk(self):
+        c = config()
+        c.sampling_solver = "unipc"
+        with mock.patch("wan_utils.wan_wrapper.CausalWanModel.from_pretrained", side_effect=small_causal), \
+                mock.patch("wan.modules.causal_model.flex_attention", side_effect=dense_attention), \
+                mock.patch("wan.modules.model.flash_attention", side_effect=dense_text), \
+                mock.patch("stages.stage3.inference.sample_chunk", wraps=sample_chunk) as sample:
+            generator = GeometryWorldGenerator(c)
+            views, Ks = cameras(8)
+            noise = torch.randn(1, 8, 16, 4, 4)
+            _, latent = RecallPipeline(generator, c).generate(
+                noise, SmallText()(["scene"]), views, Ks, return_video=False)
+            self.assertTrue(torch.isfinite(latent).all())
+            self.assertEqual(sample.call_count, 2)
+            self.assertTrue(all(call.kwargs["sampler"] == "unipc" for call in sample.call_args_list))
+
+    def test_stationary_prefix_then_motion_uses_bounded_stage2_camera_scale(self):
+        c = config()
+        with tempfile.TemporaryDirectory() as temporary, \
+                mock.patch("wan_utils.wan_wrapper.CausalWanModel.from_pretrained", side_effect=small_causal), \
+                mock.patch("stages.stage3.model.WanTextEncoder", SmallText), \
+                mock.patch("wan.modules.causal_model.flex_attention", side_effect=dense_attention), \
+                mock.patch("wan.modules.model.flash_attention", side_effect=dense_text):
+            c.data_path = str(Path(temporary) / "data")
+            make_data(Path(c.data_path))
+            dataset = RecallDataset(c)
+            try:
+                sample = dataset[(0, 32)]
+                batch = {key: value[None] for key, value in sample.items() if isinstance(value, torch.Tensor)}
+                batch["history_latent"] = batch["history_latent"].float()
+                batch["window_indices"] = torch.arange(20)[None]
+                batch["target_start"] = torch.tensor([4])
+                views, Ks = cameras(32)
+                views[:, :8, 0, 3] = torch.linspace(0, .0001, 8)
+                views[:, 8:, 0, 3] = torch.linspace(.01, 1, 24)
+                batch["history_viewmats"], batch["history_Ks"] = views, Ks
+                old = normalize_viewmats_tensor(views[:, :20], reference_frames=8)
+                self.assertGreater(float(old[..., :3, 3].norm(dim=-1).max()), 1000)
+                model = RecallDiffusionModel(c, torch.device("cpu"))
+                model.generator.backbone.model.head.head.weight.data.normal_(std=.02)
+                with mock.patch.object(model.generator, "forward", wraps=model.generator.forward) as forward:
+                    loss, _ = model.loss(batch, SmallText()(["scene"]), 0)
+                    supplied = forward.call_args.kwargs["viewmats"]
+                expected = normalize_viewmats_tensor(views[:, :20])
+                torch.testing.assert_close(supplied, expected)
+                self.assertLessEqual(float(supplied[..., :3, 3].norm(dim=-1).max()), 1.000001)
+                loss.backward()
+                norm = torch.nn.utils.clip_grad_norm_(model.generator.parameters(), float("inf"))
+                self.assertTrue(torch.isfinite(norm))
+                self.assertLess(float(norm), 1000)
+                with mock.patch("stages.stage3.inference.sample_chunk", wraps=sample_chunk) as sample_chunk_mock:
+                    RecallPipeline(model.generator, c).generate(
+                        torch.randn(1, 20, 16, 4, 4), SmallText()(["scene"]),
+                        views[:, :20], Ks[:, :20], return_video=False)
+                for block, call in enumerate(sample_chunk_mock.call_args_list):
+                    start = block * 4
+                    base = 0 if start < 16 else 12
+                    end = 16 if start < 16 else 20
+                    expected = normalize_viewmats_tensor(views[:, base:end])[:, :start + 4 - base]
+                    torch.testing.assert_close(call.args[4], expected)
             finally:
                 dataset.close()
 

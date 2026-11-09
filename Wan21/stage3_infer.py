@@ -22,7 +22,10 @@ def main():
     parser.add_argument("--num_latents", type=int, default=124)
     parser.add_argument("--output", required=True)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--use_ema", action="store_true")
+    weights = parser.add_mutually_exclusive_group()
+    weights.add_argument("--use_ema", dest="use_ema", action="store_true")
+    weights.add_argument("--use_raw", dest="use_ema", action="store_false")
+    parser.set_defaults(use_ema=None)
     parser.add_argument("--no_memory", action="store_true", help="memory-disabled quality ablation")
     args = parser.parse_args()
     if not args.prompt.strip():
@@ -31,14 +34,22 @@ def main():
     if output.exists() or output.with_suffix(".json").exists():
         raise FileExistsError("refusing to overwrite an existing inference result")
     config = OmegaConf.load(args.config_path)
+    if config.sampling_solver not in ("unipc", "euler") or config.sampling_steps < 1:
+        parser.error("unsupported sampler or invalid sampling_steps")
     if args.num_latents <= 0 or args.num_latents % 4 or args.num_latents > config.max_history_frames:
         parser.error("num_latents must be a positive multiple of four within the configured memory horizon")
     generator = GeometryWorldGenerator(config)
-    saved = load_generator_checkpoint(generator, args.checkpoint_path, use_ema=args.use_ema)
+    use_ema = args.use_ema
+    if use_ema is None and not config.prefer_ema:
+        use_ema = False
+    saved = load_generator_checkpoint(generator, args.checkpoint_path, use_ema=use_ema)
+    role = "ema" if use_ema is True or (use_ema is None and "generator_ema" in saved) else "raw"
     settings = saved.get("config", {})
-    for key in ("pipeline_stage", "recent_frames", "target_chunks", "max_history_frames", "depth_samples"):
+    for key in ("pipeline_stage", "recent_frames", "target_chunks", "max_history_frames",
+                "depth_samples", "backbone_camera_normalization"):
         if settings.get(key) != config.get(key):
             raise ValueError(f"checkpoint and GeoRecall inference config disagree: {key}")
+    del saved
     cameras = torch.from_numpy(parse_trajectory(args.trajectory)).float()[None]
     if cameras.shape[1] != args.num_latents:
         parser.error("trajectory must contain exactly num_latents cameras (one plus action durations)")
@@ -68,6 +79,9 @@ def main():
         "seed": args.seed, "latent_frames": args.num_latents, "video_frames": video.shape[1],
         "fps": config.video_fps, "duration_seconds": video.shape[1] / config.video_fps,
         "history_counts": pipeline.last_history_counts, "memory_enabled": not args.no_memory,
+        "weights": role, "sampling_solver": config.sampling_solver,
+        "sampling_steps": config.sampling_steps, "guidance_scale": config.guidance_scale,
+        "timestep_shift": config.timestep_shift, "negative_prompt": config.negative_prompt,
     }, indent=2))
 
 

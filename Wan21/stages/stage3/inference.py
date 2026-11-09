@@ -35,8 +35,7 @@ class RecallPipeline:
                     macro_start = start
                     base = max(0, start - 4)
                     end = min(frames, start + 16)
-                    macro_cameras = normalize_viewmats_tensor(
-                        cameras[:, base:end], reference_frames=start - base + 4)
+                    macro_cameras = normalize_viewmats_tensor(cameras[:, base:end])
                 generated = torch.cat(chunks, 1) if chunks else noise[:, :0]
                 history = generated[:, base:start].to(noise.dtype)
                 encoded = (torch.cat(encoded_chunks, 1) if encoded_chunks else
@@ -56,7 +55,8 @@ class RecallPipeline:
                     self.generator, noise[:, start:start + 4], history, conditional,
                     macro_cameras[:, :count], intrinsics[:, base:start + 4],
                     self.config.sampling_steps, self.config.timestep_shift,
-                    unconditional, self.config.guidance_scale, extra)
+                    unconditional, self.config.guidance_scale, extra,
+                    sampler=self.config.sampling_solver)
                 chunks.append(chunk)
                 encoded_chunks.append(self.generator.memory.encode(chunk.to(noise.dtype)))
                 self.last_history_counts.append(start)

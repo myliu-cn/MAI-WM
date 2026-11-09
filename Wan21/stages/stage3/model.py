@@ -6,6 +6,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 
 from algorithms.flow_matching import flow_matching_loss
+from stages.common import learning_rate
 from stages.stage3.memory import GeometryRecall
 from wan_utils.camera_trajectory import normalize_viewmats_tensor
 from wan_utils.wan_wrapper import WanDiffusionWrapper, WanTextEncoder
@@ -102,17 +103,19 @@ class RecallDiffusionModel(nn.Module):
                   + expanded * torch.randn_like(source_clean).float()).to(source_clean.dtype)
         teacher_context = take_frames(source, indices)
         aug_t = take_frames(history_sigma, indices) * 1000
-        noise = torch.randn_like(clean[:, prefix:])
-        time_indices = torch.randint(1, 1000, (batch_size, targets // 4), device=clean.device)
-        target_times = self.scheduler.timesteps[time_indices.repeat_interleave(4, 1)].float()
-        noisy_target = self.scheduler.add_noise(
-            clean[:, prefix:].flatten(0, 1), noise.flatten(0, 1),
-            target_times.flatten()).unflatten(0, (batch_size, targets))
+        noise = torch.randn(clean[:, prefix:].shape, dtype=clean.dtype).to(clean.device)
+        time_indices = torch.randint(20, 980, (batch_size, targets), device=clean.device)
+        time_indices = time_indices.reshape(batch_size, -1, 4)[:, :, :1].expand(
+            -1, -1, 4).reshape(batch_size, targets)
+        target_times = self.scheduler.timesteps[time_indices].float()
+        sigma = self.scheduler.sigmas.to(clean.device)[time_indices].to(clean.dtype)[..., None, None, None]
+        noisy_target = (1 - sigma) * clean[:, prefix:] + sigma * noise
         noisy = torch.cat((teacher_context[:, :prefix], noisy_target), 1)
         times = torch.cat((aug_t[:, :prefix], target_times), 1)
         cameras = take_frames(batch["history_viewmats"], indices)
         intrinsics = take_frames(batch["history_Ks"], indices)
-        backbone_cameras = normalize_viewmats_tensor(cameras, reference_frames=prefix + 4)
+        # Match Stage2's bounded scale; a nearly stationary prefix is not a safe denominator.
+        backbone_cameras = normalize_viewmats_tensor(cameras)
         query_ids = indices[:, prefix:]
         memory_keep = (torch.rand(batch_size, 1, 1, 1, 1, device=clean.device)
                        >= self.config.memory_dropout).to(clean.dtype)
@@ -141,6 +144,8 @@ class RecallDiffusionModel(nn.Module):
             "depth_entropy": diagnostics["depth_entropy"].detach(),
             "memory_gain": diagnostics["memory_gain"].detach(),
             "supervised_latents": targets, "bootstrap": int(bootstrap),
+            "memory_lr": learning_rate(self.config, step) * self.config.memory_lr / self.config.lr,
+            "history_frames_before_targets": batch["target_start"].float().mean() * int(not bootstrap),
             "source_horizon": batch["source_horizon"].float().mean(),
             "revisit_available": batch["revisit_available"].float().mean(),
             "revisit_selected": batch["revisit_selected"].float().mean() * int(not bootstrap),
